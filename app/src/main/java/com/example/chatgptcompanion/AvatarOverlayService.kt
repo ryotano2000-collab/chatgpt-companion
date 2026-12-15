@@ -21,13 +21,12 @@ class AvatarOverlayService : Service() {
     private var avatarView: ImageView? = null
     private var expressionIndex = 0
 
-    // avatar_shy.png はリポジトリに未アップロードのため、現状は5種類。
-    // 画像が追加されたら R.drawable.avatar_shy をここに足す。
     private val expressions = intArrayOf(
         R.drawable.avatar_default,
         R.drawable.avatar_smile,
         R.drawable.avatar_think,
         R.drawable.avatar_surprise,
+        R.drawable.avatar_shy,
         R.drawable.avatar_tired
     )
 
