@@ -12,23 +12,16 @@ import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
-import android.widget.ImageView
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.abs
 
 class AvatarOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private var avatarView: ImageView? = null
-    private var expressionIndex = 0
-
-    private val expressions = intArrayOf(
-        R.drawable.avatar_default,
-        R.drawable.avatar_smile,
-        R.drawable.avatar_think,
-        R.drawable.avatar_surprise,
-        R.drawable.avatar_shy,
-        R.drawable.avatar_tired
-    )
+    private var avatarView: AvatarView? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var longPressRunnable: Runnable? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,10 +48,10 @@ class AvatarOverlayService : Service() {
     }
 
     private fun showAvatar() {
-        val size = (160 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
         val params = WindowManager.LayoutParams(
-            size,
-            size,
+            (110 * density).toInt(),
+            (280 * density).toInt(),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
@@ -71,10 +64,7 @@ class AvatarOverlayService : Service() {
             y = 300
         }
 
-        val view = ImageView(this).apply {
-            setImageResource(expressions[expressionIndex])
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
+val view = AvatarView(this)
 
         var startX = 0
         var startY = 0
@@ -90,21 +80,28 @@ class AvatarOverlayService : Service() {
                     touchX = event.rawX
                     touchY = event.rawY
                     moved = false
+                    // 5秒長押しで完全非表示（離す・動かすとキャンセル）
+                    val r = Runnable { stopSelf() }
+                    longPressRunnable = r
+                    handler.postDelayed(r, 5000L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (abs(dx) > 10 || abs(dy) > 10) moved = true
+                    if (abs(dx) > 10 || abs(dy) > 10) {
+                        moved = true
+                        longPressRunnable?.let { handler.removeCallbacks(it) }
+                    }
                     params.x = startX + dx
                     params.y = startY + dy
                     windowManager.updateViewLayout(view, params)
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        expressionIndex = (expressionIndex + 1) % expressions.size
-                        view.setImageResource(expressions[expressionIndex])
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    if (!moved && event.action == MotionEvent.ACTION_UP) {
+                        view.nextExpression()
                     }
                     true
                 }
